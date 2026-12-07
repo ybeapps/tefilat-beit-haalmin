@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תפילת בית העלמין — הרכבה להדפסה</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="no-print">
+  <h1>תפילת בית העלמין</h1>
+  <p class="subtitle">הרכבת תפילה להדפסה לפי שם הנפטר/ת — בוחרים את הקטעים, מדפיסים דף אחד מסודר.</p>
+</header>
+
+<main>
+  <section class="panel no-print" aria-label="פרטי הנפטר והגדרות">
+    <h2>פרטי הנפטר/ת</h2>
+    <div class="fields">
+      <label>שם פרטי
+        <input id="input-name" type="text" placeholder="למשל: אברהם" autocomplete="off">
+      </label>
+      <label>שם האב
+        <input id="input-father" type="text" placeholder="למשל: יצחק" autocomplete="off">
+      </label>
+      <label>שם האם
+        <input id="input-mother" type="text" placeholder="למשל: שרה — להַשכָּבָה" autocomplete="off">
+      </label>
+      <fieldset class="gender">
+        <legend>מין</legend>
+        <label><input type="radio" name="gender" value="m" checked> איש</label>
+        <label><input type="radio" name="gender" value="f"> אישה</label>
+      </fieldset>
+    </div>
+
+    <h2>קטעי התפילה</h2>
+    <p class="hint">מסמנים רק את הקטעים שרוצים לכלול, לפי המנהג. ההגדרות נשמרות בדפדפן.</p>
+    <div id="section-list" class="section-list"></div>
+
+    <div class="actions">
+      <button id="print-btn" type="button">הדפסה</button>
+      <button id="word-btn" type="button">ייצוא ל-Word</button>
+      <button id="reset-btn" type="button" class="secondary">איפוס הגדרות</button>
+    </div>
+  </section>
+
+  <section class="preview" aria-label="תצוגת התפילה">
+    <h2 id="preview-title" class="preview-title">תפילה בבית העלמין</h2>
+    <div id="preview-body"></div>
+  </section>
+</main>
+
+<footer class="no-print">
+  <p>גרסה 0.1 — הנוסחים ראשוניים; יש לאמת אותם מול סידור לפני שימוש. מזמורי תהלים: ספריא (כתר לנינגרד).</p>
+</footer>
+
+<script src="data/psalms.js"></script>
+<script src="data/sections.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

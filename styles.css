@@ -1,0 +1,111 @@
+/* תפילת בית העלמין — screen + print styles */
+
+:root {
+  --ink: #1c1a17;
+  --muted: #6b655c;
+  --line: #ddd5c7;
+  --accent: #7a5c1e;
+  --bg: #faf8f3;
+  --card: #ffffff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "David", "Frank Ruehl CLM", "Noto Serif Hebrew", "Times New Roman", serif;
+  line-height: 1.6;
+}
+
+header { max-width: 820px; margin: 0 auto; padding: 28px 20px 8px; }
+header h1 { margin: 0; font-size: 30px; }
+.subtitle { margin: 4px 0 0; color: var(--muted); }
+
+main { max-width: 820px; margin: 0 auto; padding: 0 20px 40px; }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin: 16px 0 24px;
+}
+.panel h2 { font-size: 19px; margin: 6px 0 12px; }
+.hint { color: var(--muted); font-size: 14px; margin: -6px 0 12px; }
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.fields label { display: flex; flex-direction: column; gap: 4px; font-weight: bold; font-size: 15px; }
+.fields input[type="text"] {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+.gender { border: 1px solid var(--line); border-radius: 6px; margin: 0; padding: 6px 12px; }
+.gender legend { font-weight: bold; font-size: 15px; padding: 0 6px; }
+.gender label { display: inline-flex; gap: 6px; align-items: center; margin-inline-end: 16px; font-weight: normal; }
+
+.section-list { display: flex; flex-direction: column; gap: 6px; }
+.section-toggle {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.section-toggle input { accent-color: var(--accent); }
+.section-toggle .note { color: var(--muted); font-size: 14px; font-weight: normal; }
+.section-toggle .minhag {
+  font-size: 12px;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.actions { display: flex; gap: 10px; margin-top: 16px; }
+.actions button {
+  font: inherit;
+  font-weight: bold;
+  padding: 10px 22px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+.actions button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+
+.preview { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 24px 28px; }
+.preview-title { text-align: center; font-size: 22px; margin: 0 0 18px; }
+.prayer-section { margin-bottom: 20px; }
+.prayer-section h3 { font-size: 18px; margin: 0 0 6px; color: var(--accent); }
+.prayer-section h4 { font-size: 16px; margin: 12px 0 4px; }
+.prayer-section p { margin: 0 0 8px; text-align: justify; }
+
+footer { max-width: 820px; margin: 0 auto; padding: 0 20px 30px; color: var(--muted); font-size: 13px; }
+
+/* ---------- print ---------- */
+@page { size: A4; margin: 18mm 16mm; }
+
+@media print {
+  body { background: #fff; }
+  .no-print, footer { display: none !important; }
+  main { max-width: none; padding: 0; }
+  .preview { border: none; border-radius: 0; padding: 0; }
+  .preview-title { font-size: 20pt; margin-bottom: 14pt; }
+  .prayer-section { break-inside: auto; margin-bottom: 14pt; }
+  .prayer-section h3, .prayer-section h4 { break-after: avoid; }
+  .prayer-section p { font-size: 12.5pt; line-height: 1.7; }
+}

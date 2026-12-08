@@ -9,21 +9,21 @@
 <body>
 <header class="no-print">
   <h1>תפילת בית העלמין</h1>
-  <p class="subtitle">הרכבת תפילה להדפסה לפי שם הנפטר/ת — בוחרים את הקטעים, מדפיסים דף אחד מסודר.</p>
+  <p class="subtitle">הרכבת חוברת תפילה להדפסה לפי שם הנפטר/ת — ממלאים את הפרטים ומדפיסים.</p>
 </header>
 
 <main>
-  <section class="panel no-print" aria-label="פרטי הנפטר והגדרות">
+  <section class="panel no-print" aria-label="פרטי הנפטר">
     <h2>פרטי הנפטר/ת</h2>
     <div class="fields">
       <label>שם פרטי
         <input id="input-name" type="text" placeholder="למשל: אברהם" autocomplete="off">
       </label>
-      <label>שם האב
-        <input id="input-father" type="text" placeholder="למשל: יצחק" autocomplete="off">
-      </label>
       <label>שם האם
-        <input id="input-mother" type="text" placeholder="למשל: שרה — להַשכָּבָה" autocomplete="off">
+        <input id="input-mother" type="text" placeholder="למשל: שרה" autocomplete="off">
+      </label>
+      <label>תאריך פטירה
+        <input id="input-death-date" type="date">
       </label>
       <fieldset class="gender">
         <legend>מין</legend>
@@ -31,30 +31,26 @@
         <label><input type="radio" name="gender" value="f"> אישה</label>
       </fieldset>
     </div>
-
-    <h2>קטעי התפילה</h2>
-    <p class="hint">מסמנים רק את הקטעים שרוצים לכלול, לפי המנהג. ההגדרות נשמרות בדפדפן.</p>
-    <div id="section-list" class="section-list"></div>
+    <p class="hint">התאריך יוצג בכריכה בתאריך עברי. הפרטים נשמרים בדפדפן.</p>
 
     <div class="actions">
       <button id="print-btn" type="button">הדפסה</button>
-      <button id="word-btn" type="button">ייצוא ל-Word</button>
-      <button id="reset-btn" type="button" class="secondary">איפוס הגדרות</button>
+      <button id="word-btn" type="button">הכנת קובץ Word</button>
+      <button id="reset-btn" type="button" class="secondary">איפוס</button>
     </div>
   </section>
 
-  <section class="preview" aria-label="תצוגת התפילה">
-    <h2 id="preview-title" class="preview-title">תפילה בבית העלמין</h2>
+  <section class="preview" aria-label="תצוגת החוברת">
     <div id="preview-body"></div>
   </section>
 </main>
 
 <footer class="no-print">
-  <p>גרסה 0.1 — הנוסחים ראשוניים; יש לאמת אותם מול סידור לפני שימוש. מזמורי תהלים: ספריא (כתר לנינגרד).</p>
+  <p>גרסה 0.2 — החוברת לפי הסדר והנוסחים ששלח שוקי בן־עזרא. מזמור קי״ט: ספריא (כתר לנינגרד).</p>
 </footer>
 
 <script src="data/psalms.js"></script>
-<script src="data/sections.js"></script>
+<script src="data/booklet.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

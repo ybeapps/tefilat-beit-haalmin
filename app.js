@@ -1,10 +1,9 @@
-/* Composition engine + UI for tefilat-beit-haalmin.
+/* Composition engine + UI for tefilat-beit-haalmin (v0.2).
+   Single-person booklet per Shuky's spec (order א–יג). State holds a
+   people array so couple mode can be added later; only people[0] is used.
    Pure logic (compose) is testable in node; DOM wiring is guarded. */
 
 var FINAL_LETTERS = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
-var SEVEN_ORDER = [33, 16, 17, 72, 91, 104, 130];
-var CHAPTER_NUMERAL = { 33: 'ל״ג', 16: 'ט״ז', 17: 'י״ז', 72: 'ע״ב', 91: 'צ״א', 104: 'ק״ד', 130: 'ק״ל' };
-var NESHAMA_LETTERS = ['נ', 'ש', 'מ', 'ה'];
 
 /* Distinct Hebrew letters of a name, in order, final forms normalized. */
 function nameLetters(name) {
@@ -20,74 +19,132 @@ function nameLetters(name) {
   return out;
 }
 
-function fallbackName(gender) { return gender === 'f' ? 'פלונית' : 'פלוני'; }
+/* Hebrew numeral with geresh/gershayim, e.g. 10 -> י', 15 -> ט"ו, 774 -> תשע"ד. */
+function hebrewNumeral(n) {
+  if (!n || n < 1) return '';
+  var ones = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
+  var tens = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
+  var hundreds = ['', 'ק', 'ר', 'ש', 'ת', 'תק', 'תר', 'תש', 'תת', 'תתק'];
+  var s = '';
+  while (n >= 1000) { s += 'תתק'; n -= 900; } // not expected for years < 6000
+  s += hundreds[Math.floor(n / 100)] || '';
+  n %= 100;
+  if (n === 15) s += 'טו';
+  else if (n === 16) s += 'טז';
+  else s += tens[Math.floor(n / 10)] + ones[n % 10];
+  if (s.length === 1) return s + "'";
+  return s.slice(0, -1) + '"' + s.slice(-1);
+}
+
+/* ISO date (yyyy-mm-dd from <input type="date">) -> Hebrew date for the
+   cover, e.g. "2014-04-10" -> י' ניסן תשע"ד. Empty/invalid -> ''. */
+function hebrewDate(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return '';
+  var date = new Date(+m[1], +m[2] - 1, +m[3], 12);
+  if (isNaN(date.getTime())) return '';
+  var parts = new Intl.DateTimeFormat('he-u-ca-hebrew', {
+    day: 'numeric', month: 'long', year: 'numeric'
+  }).formatToParts(date);
+  var day, month, year;
+  parts.forEach(function (p) {
+    if (p.type === 'day') day = +p.value;
+    if (p.type === 'month') month = p.value;
+    if (p.type === 'year') year = +p.value;
+  });
+  if (!day || !month || !year) return '';
+  return hebrewNumeral(day) + ' ' + month + ' ' + hebrewNumeral(year - 5000);
+}
+
+function personContext(person) {
+  person = person || {};
+  var gender = person.gender === 'f' ? 'f' : 'm';
+  var name = (person.name || '').trim() || (gender === 'f' ? 'פלונית' : 'פלוני');
+  var mother = (person.mother || '').trim() || 'פלונית';
+  var benBat = gender === 'f' ? 'בת' : 'בן';
+  return {
+    gender: gender, name: name, mother: mother, benBat: benBat,
+    nameMother: name + ' ' + benBat + ' ' + mother,
+    fullName: name + ' ' + benBat + ' ' + mother + ' ז"ל',
+    hebrewDate: hebrewDate(person.deathDate)
+  };
+}
 
 function fillPlaceholders(text, ctx) {
-  var name = (ctx.name || '').trim() || fallbackName(ctx.gender);
-  var father = (ctx.father || '').trim() || 'פלוני';
-  var mother = (ctx.mother || '').trim() || 'פלונית';
-  return text
-    .replace(/\{\{name\}\}/g, name)
-    .replace(/\{\{father\}\}/g, father)
-    .replace(/\{\{mother\}\}/g, mother);
+  return String(text)
+    .replace(/\{\{fullName\}\}/g, ctx.fullName)
+    .replace(/\{\{nameMother\}\}/g, ctx.nameMother)
+    .replace(/\{\{name\}\}/g, ctx.name)
+    .replace(/\{\{mother\}\}/g, ctx.mother)
+    .replace(/\{\{benBat\}\}/g, ctx.benBat);
 }
 
 function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/* Build the assembled prayer.
-   state: { name, father, mother, gender: 'm'|'f', enabled: { sectionId: bool } }
-   data:  { SECTIONS, PSALMS }
-   Returns: { title, blocks: [{ id, title, note, segments: [{ heading?, role?, text }] }] } */
-function compose(state, data) {
-  var ctx = {
-    name: state.name || '',
-    father: state.father || '',
-    mother: state.mother || '',
-    gender: state.gender === 'f' ? 'f' : 'm'
-  };
-  var displayName = ctx.name.trim();
-  var title = displayName
-    ? 'תפילה לעילוי נשמת ' + displayName + ' ' + (ctx.gender === 'f' ? 'בת' : 'בן') + ' ' + (ctx.father.trim() || 'פלוני')
-    : 'תפילה בבית העלמין';
-
-  var blocks = [];
-  data.SECTIONS.forEach(function (section) {
-    if (state.enabled && state.enabled[section.id] === false) return;
-    if (state.enabled && state.enabled[section.id] !== true && section.defaultOn === false) return;
-    var block = { id: section.id, title: section.title, note: section.note || '', segments: [] };
-    var body = section.body;
-
-    if (body.generated === 'seven') {
-      SEVEN_ORDER.forEach(function (ch) {
-        block.segments.push({ heading: 'פרק ' + CHAPTER_NUMERAL[ch], text: data.PSALMS.seven[String(ch)] });
-      });
-    } else if (body.generated === 'name-letters') {
-      var letters = nameLetters(ctx.name);
-      if (!letters.length) {
-        block.segments.push({ text: 'יש למלא את שם הנפטר/ת כדי לכלול את קטעי קי״ט לפי אותיות השם.' });
-      } else {
-        letters.forEach(function (letter) {
-          block.segments.push({ heading: 'אות ' + letter, text: data.PSALMS.psalm119[letter] });
-        });
-      }
-    } else if (body.generated === 'neshama-letters') {
-      NESHAMA_LETTERS.forEach(function (letter) {
-        block.segments.push({ heading: 'אות ' + letter, text: data.PSALMS.psalm119[letter] });
-      });
-    } else if (body.segments) {
-      body.segments.forEach(function (seg) {
-        block.segments.push({ role: seg.role, text: seg.text });
-      });
-    } else {
-      var text = typeof body === 'string' ? body : body[ctx.gender];
-      block.segments.push({ text: fillPlaceholders(text, ctx) });
-    }
-    blocks.push(block);
+function fillSegments(segments, ctx) {
+  return (segments || []).map(function (seg) {
+    var out = { text: fillPlaceholders(seg.text, ctx) };
+    if (seg.heading) out.heading = true;
+    if (seg.center) out.center = true;
+    if (seg.bold) out.bold = true;
+    return out;
   });
+}
 
-  return { title: title, blocks: blocks };
+/* Build the booklet. state: { people: [{ name, mother, gender, deathDate }] }
+   data: { BOOKLET, PSALMS }. Returns { title, blocks: [...] } with 13 blocks. */
+function compose(state, data) {
+  var person = (state && state.people && state.people[0]) || {};
+  var ctx = personContext(person);
+  var B = data.BOOKLET;
+  var letters = nameLetters(person.name || '');
+
+  var cover = [
+    { text: 'תפילת בית העלמין', cover: true },
+    { text: 'לעילוי נשמת', cover: true },
+    { text: ctx.name, cover: true, bold: true },
+    { text: ctx.benBat, cover: true, bold: true },
+    { text: ctx.mother + ' ז"ל', cover: true, bold: true }
+  ];
+  if (ctx.hebrewDate) cover.push({ text: ctx.hebrewDate, cover: true });
+  cover.push({ text: 'ת.נ.צ.ב.ה', cover: true });
+
+  var psalmSegments = letters.length
+    ? letters.map(function (letter) {
+        return { heading: true, text: 'אות ' + letter + "'" };
+      }).reduce(function (acc, seg, i) {
+        acc.push(seg, { text: data.PSALMS.psalm119[letters[i]] });
+        return acc;
+      }, [])
+    : [{ text: 'יש למלא את שם הנפטר/ת כדי לכלול את קטעי קי״ט לפי אותיות השם.' }];
+
+  var mishnaSegments = letters.length
+    ? letters.reduce(function (acc, letter) {
+        var mishna = B.mishnayot[letter];
+        if (mishna) acc.push({ heading: true, text: mishna.heading }, { text: mishna.text });
+        return acc;
+      }, [])
+    : [{ text: 'יש למלא את שם הנפטר/ת כדי לכלול את המשניות לפי אותיות השם.' }];
+
+  var blocks = [
+    { id: 'cover', title: '', cover: true, segments: cover },
+    { id: 'intro', title: 'מבוא:', segments: fillSegments(B.intro, ctx).map(function (s) { s.toc = true; return s; }) },
+    { id: 'arriving', title: 'תפילה כשמגיע לבית העלמין', segments: fillSegments(B.arriving[ctx.gender], ctx) },
+    { id: 'before-learning', title: B.beforeLearning.title, segments: fillSegments(B.beforeLearning[ctx.gender], ctx) },
+    { id: 'petach-eliyahu', title: B.petachEliyahu.title, segments: fillSegments(B.petachEliyahu.segments, ctx) },
+    { id: 'psalms-title', title: fillPlaceholders(B.psalmsTitle.title, ctx), segments: fillSegments(B.psalmsTitle.segments, ctx) },
+    { id: 'psalm119-name', title: 'אותיות קי״ט לפי השם', segments: psalmSegments },
+    { id: 'mishnayot-title', title: fillPlaceholders(B.mishnayotTitle, ctx), segments: [] },
+    { id: 'mishnayot-name', title: 'משניות לפי א.ב', segments: mishnaSegments },
+    { id: 'neshama-kelim', title: 'אותיות נשמה + מסכת כלים', segments: fillSegments(B.neshamaKelim, ctx) },
+    { id: 'pitum', title: B.pitum.title, segments: fillSegments(B.pitum.segments, ctx) },
+    { id: 'yehi-ratzon', title: B.yehiRatzon[ctx.gender].title, segments: fillSegments(B.yehiRatzon[ctx.gender].segments, ctx) },
+    { id: 'psalm16-hashkavah', title: B.psalm16Hashkavah[ctx.gender].title, segments: fillSegments(B.psalm16Hashkavah[ctx.gender].segments, ctx) }
+  ];
+
+  return { title: 'תפילת בית העלמין — לעילוי נשמת ' + ctx.fullName, blocks: blocks };
 }
 
 /* ---------- .docx export (real Word file, no dependencies) ----------
@@ -197,14 +254,26 @@ function docxPara(runs, style) {
   return '<w:p>' + pPr + runs + '</w:p>';
 }
 
+
+function docxCenteredPara(runs) {
+  return '<w:p><w:pPr><w:bidi w:val="1"/><w:jc w:val="center"/></w:pPr>' + runs + '</w:p>';
+}
+
 function docxDocumentXml(result) {
-  var body = docxPara(docxRun(result.title, { size: 36, bold: true }), 'Heading1');
+  var body = '';
   result.blocks.forEach(function (block) {
-    body += docxPara(docxRun(block.title, { size: 30, bold: true }), 'Heading2');
+    if (block.cover) {
+      block.segments.forEach(function (seg) {
+        body += docxCenteredPara(docxRun(seg.text, { size: seg.bold ? 80 : 72, bold: !!seg.bold }));
+      });
+      body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+      return;
+    }
+    if (block.title) body += docxPara(docxRun(block.title, { size: 30, bold: true }), 'Heading2');
     block.segments.forEach(function (seg) {
-      if (seg.heading) body += docxPara(docxRun(seg.heading, { size: 28, bold: true }), 'Heading3');
-      else if (seg.role) body += docxPara(docxRun(seg.role + ': ', { bold: true }) + docxRun(seg.text), null);
-      else body += docxPara(docxRun(seg.text), null);
+      if (seg.heading) body += docxPara(docxRun(seg.text, { size: 28, bold: true }), 'Heading3');
+      else if (seg.center) body += docxCenteredPara(docxRun(seg.text, { size: 32, bold: !!seg.bold }));
+      else body += docxPara(docxRun(seg.text, { bold: !!seg.bold }), null);
     });
   });
   // A4, ~2cm margins
@@ -214,7 +283,7 @@ function docxDocumentXml(result) {
     '<w:body>' + body + '</w:body></w:document>';
 }
 
-/* Build the .docx file bytes for the composed prayer. */
+/* Build the .docx file bytes for the composed booklet. */
 function buildDocx(state, data) {
   var result = compose(state, data);
   var enc = function (s) { return new TextEncoder().encode(s); };
@@ -228,12 +297,13 @@ function buildDocx(state, data) {
 }
 
 function wordFileName(state) {
-  var name = (state.name || '').trim().replace(/[\\/:*?"<>|]/g, '');
+  var person = (state && state.people && state.people[0]) || {};
+  var name = (person.name || '').trim().replace(/[\\/:*?"<>|]/g, '');
   return name ? 'תפילת-בית-העלמין-' + name + '.docx' : 'תפילת-בית-העלמין.docx';
 }
 
 function exportWord(state) {
-  var bytes = buildDocx(state, { SECTIONS: SECTIONS, PSALMS: PSALMS });
+  var bytes = buildDocx(state, { BOOKLET: BOOKLET, PSALMS: PSALMS });
   var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -246,25 +316,38 @@ function exportWord(state) {
 /* ---------- DOM ---------- */
 
 function sectionHtml(block) {
-  var html = '<section class="prayer-section"><h3>' + escapeHtml(block.title) + '</h3>';
+  var cls = 'prayer-section' + (block.cover ? ' cover' : '');
+  var html = '<section class="' + cls + '">';
+  if (block.title) html += '<h3>' + escapeHtml(block.title) + '</h3>';
   block.segments.forEach(function (seg) {
-    if (seg.heading) html += '<h4>' + escapeHtml(seg.heading) + '</h4>';
-    if (seg.role) html += '<p><strong>' + escapeHtml(seg.role) + ':</strong> ' + escapeHtml(seg.text) + '</p>';
-    else html += '<p>' + escapeHtml(seg.text) + '</p>';
+    if (seg.cover) {
+      html += '<p class="cover-line' + (seg.bold ? ' bold' : '') + '">' + escapeHtml(seg.text) + '</p>';
+    } else if (seg.heading) {
+      html += '<h4>' + escapeHtml(seg.text) + '</h4>';
+    } else {
+      var classes = [];
+      if (seg.center) classes.push('center');
+      if (seg.bold) classes.push('bold');
+      if (seg.toc) classes.push('toc');
+      html += '<p' + (classes.length ? ' class="' + classes.join(' ') + '"' : '') + '>' + escapeHtml(seg.text) + '</p>';
+    }
   });
   return html + '</section>';
 }
 
 function defaultState() {
-  var enabled = {};
-  SECTIONS.forEach(function (s) { enabled[s.id] = !!s.defaultOn; });
-  return { name: '', father: '', mother: '', gender: 'm', enabled: enabled };
+  return { people: [{ name: '', mother: '', gender: 'm', deathDate: '' }] };
 }
 
 function loadState() {
   try {
     var saved = JSON.parse(localStorage.getItem('tefilat-beit-haalmin') || 'null');
-    if (saved && saved.enabled) return saved;
+    if (saved && saved.people && saved.people[0]) return saved;
+    if (saved && (saved.name || saved.mother)) {
+      // migrate v0.1 state (father/enabled no longer used)
+      return { people: [{ name: saved.name || '', mother: saved.mother || '',
+        gender: saved.gender === 'f' ? 'f' : 'm', deathDate: '' }] };
+    }
   } catch (e) { /* ignore */ }
   return defaultState();
 }
@@ -274,53 +357,35 @@ function saveState(state) {
 }
 
 function render(state) {
-  var result = compose(state, { SECTIONS: SECTIONS, PSALMS: PSALMS });
-  var titleEl = document.getElementById('preview-title');
-  titleEl.textContent = result.title;
-  var preview = document.getElementById('preview-body');
-  preview.innerHTML = result.blocks.map(sectionHtml).join('');
+  var result = compose(state, { BOOKLET: BOOKLET, PSALMS: PSALMS });
+  document.getElementById('preview-body').innerHTML = result.blocks.map(sectionHtml).join('');
 }
 
 function init() {
   var state = loadState();
+  var person = state.people[0];
 
-  document.getElementById('input-name').value = state.name;
-  document.getElementById('input-father').value = state.father;
-  document.getElementById('input-mother').value = state.mother;
-  document.querySelector('input[name="gender"][value="' + state.gender + '"]').checked = true;
+  var nameEl = document.getElementById('input-name');
+  var motherEl = document.getElementById('input-mother');
+  var dateEl = document.getElementById('input-death-date');
+  nameEl.value = person.name || '';
+  motherEl.value = person.mother || '';
+  dateEl.value = person.deathDate || '';
+  document.querySelector('input[name="gender"][value="' + (person.gender === 'f' ? 'f' : 'm') + '"]').checked = true;
 
-  var list = document.getElementById('section-list');
-  SECTIONS.forEach(function (section) {
-    var label = document.createElement('label');
-    label.className = 'section-toggle';
-    var box = document.createElement('input');
-    box.type = 'checkbox';
-    box.checked = !!state.enabled[section.id];
-    box.addEventListener('change', function () {
-      state.enabled[section.id] = box.checked;
+  function bind(el, key) {
+    el.addEventListener('input', function () {
+      state.people[0][key] = el.value;
       saveState(state);
       render(state);
     });
-    label.appendChild(box);
-    var span = document.createElement('span');
-    span.innerHTML = '<strong>' + escapeHtml(section.title) + '</strong>' +
-      (section.note ? ' <span class="note">' + escapeHtml(section.note) + '</span>' : '') +
-      (section.minhag !== 'all' ? ' <span class="minhag">' + (section.minhag === 'ashkenazi' ? 'אשכנז' : 'ספרד') + '</span>' : '');
-    label.appendChild(span);
-    list.appendChild(label);
-  });
-
-  ['input-name', 'input-father', 'input-mother'].forEach(function (id, i) {
-    var key = ['name', 'father', 'mother'][i];
-    document.getElementById(id).addEventListener('input', function (e) {
-      state[key] = e.target.value;
-      saveState(state);
-      render(state);
-    });
-  });
+  }
+  bind(nameEl, 'name');
+  bind(motherEl, 'mother');
+  bind(dateEl, 'deathDate');
   document.querySelectorAll('input[name="gender"]').forEach(function (radio) {
     radio.addEventListener('change', function () {
-      state.gender = radio.value;
+      state.people[0].gender = radio.value;
       saveState(state);
       render(state);
     });
@@ -330,13 +395,8 @@ function init() {
   document.getElementById('reset-btn').addEventListener('click', function () {
     state = defaultState();
     saveState(state);
-    document.getElementById('input-name').value = '';
-    document.getElementById('input-father').value = '';
-    document.getElementById('input-mother').value = '';
+    nameEl.value = ''; motherEl.value = ''; dateEl.value = '';
     document.querySelector('input[name="gender"][value="m"]').checked = true;
-    list.querySelectorAll('input[type="checkbox"]').forEach(function (box, i) {
-      box.checked = !!SECTIONS[i].defaultOn;
-    });
     render(state);
   });
 
@@ -348,5 +408,7 @@ if (typeof document !== 'undefined') {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { compose: compose, nameLetters: nameLetters, fillPlaceholders: fillPlaceholders, defaultState: defaultState, buildDocx: buildDocx, wordFileName: wordFileName };
+  module.exports = { compose: compose, nameLetters: nameLetters, fillPlaceholders: fillPlaceholders,
+    hebrewDate: hebrewDate, hebrewNumeral: hebrewNumeral, defaultState: defaultState,
+    buildDocx: buildDocx, wordFileName: wordFileName };
 }

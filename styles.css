@@ -42,7 +42,7 @@ main { max-width: 820px; margin: 0 auto; padding: 0 20px 40px; }
   margin-bottom: 8px;
 }
 .fields label { display: flex; flex-direction: column; gap: 4px; font-weight: bold; font-size: 15px; }
-.fields input[type="text"] {
+.fields input[type="text"], .fields input[type="date"] {
   font: inherit;
   padding: 8px 10px;
   border: 1px solid var(--line);
@@ -88,11 +88,16 @@ main { max-width: 820px; margin: 0 auto; padding: 0 20px 40px; }
 .actions button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 
 .preview { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 24px 28px; }
-.preview-title { text-align: center; font-size: 22px; margin: 0 0 18px; }
 .prayer-section { margin-bottom: 20px; }
 .prayer-section h3 { font-size: 18px; margin: 0 0 6px; color: var(--accent); }
 .prayer-section h4 { font-size: 16px; margin: 12px 0 4px; }
 .prayer-section p { margin: 0 0 8px; text-align: justify; }
+.prayer-section p.center { text-align: center; }
+.prayer-section p.bold { font-weight: bold; }
+.prayer-section p.toc { text-align: right; margin-bottom: 2px; font-weight: bold; }
+.cover { text-align: center; padding: 48px 0 32px; }
+.cover-line { text-align: center !important; font-size: 34px; line-height: 1.5; margin: 0 0 14px !important; }
+.cover-line.bold { font-weight: bold; }
 
 footer { max-width: 820px; margin: 0 auto; padding: 0 20px 30px; color: var(--muted); font-size: 13px; }
 
@@ -104,7 +109,8 @@ footer { max-width: 820px; margin: 0 auto; padding: 0 20px 30px; color: var(--mu
   .no-print, footer { display: none !important; }
   main { max-width: none; padding: 0; }
   .preview { border: none; border-radius: 0; padding: 0; }
-  .preview-title { font-size: 20pt; margin-bottom: 14pt; }
+  .cover { break-after: page; padding-top: 55mm; }
+  .cover-line { font-size: 36pt; margin-bottom: 16pt !important; }
   .prayer-section { break-inside: auto; margin-bottom: 14pt; }
   .prayer-section h3, .prayer-section h4 { break-after: avoid; }
   .prayer-section p { font-size: 12.5pt; line-height: 1.7; }

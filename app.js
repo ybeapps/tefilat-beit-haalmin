@@ -5,14 +5,12 @@
 
 var FINAL_LETTERS = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
 
-/* Distinct Hebrew letters of a name, in order, final forms normalized. */
+/* Hebrew letters of a name, in order, repeats kept, final forms normalized. */
 function nameLetters(name) {
-  var seen = {};
   var out = [];
   (name || '').split('').forEach(function (ch) {
     ch = FINAL_LETTERS[ch] || ch;
-    if (ch >= 'א' && ch <= 'ת' && !seen[ch]) {
-      seen[ch] = true;
+    if (ch >= 'א' && ch <= 'ת') {
       out.push(ch);
     }
   });
